@@ -30,7 +30,9 @@ async function withGame(target, o, work) {
   const url = site?.url ?? target, browser = await launch({ software: true })
   // The route: --route if given, else .sentinel/route.json in the folder the game runs from.
   const saved = join('.sentinel', 'route.json'), routeFile = o.route ? resolve(o.route) : existsSync(saved) ? resolve(saved) : null
-  const route = readRoute(routeFile), online = o.online ? (/^https?:/.test(o.online) ? o.online : local ? url.replace(/\/$/, '') + (o.online.startsWith('?') ? o.online : '/' + o.online.replace(/^\//, '')) : o.online) : null
+  const route = readRoute(routeFile)
+  // --online may be a whole address, or a tail (?online=1 or /play) that joins the game's own address, local or remote.
+  const base = url.replace(/\/$/, ''), online = o.online ? (/^https?:/.test(o.online) ? o.online : o.online.startsWith('?') ? base + o.online : base + '/' + o.online.replace(/^\//, '')) : null
   const ctx = { browser, url, online, route, routeFile, view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 60000 }
   try { return await work(ctx) } finally { await browser.stop(); site?.stop() }
 }
@@ -49,7 +51,8 @@ export async function main(argv, say = console.log) {
   const r = { scan: code }
   if (needsLive) await withGame(target, o, async ctx => { say('Reading the code ...'); r.live = await dig(ctx, code, say) }).catch(e => { r.liveError = e.message })
   else say('Reading the code ...')
-  await save('secure.json', r)
+  // Keep the report, not the parsed syntax trees: those are tens of MB and of no use once read.
+  await save('secure.json', { ...r, scan: { found: code.found, files: code.files, server: code.server } })
   say('\n' + secureReport(r, { target }))
   return 0
 }

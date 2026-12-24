@@ -60,6 +60,19 @@ app.get('/file', (req, res) => res.sendFile(req.query.name))` })
   assert.ok(has(r, 'path'), 'player names the file')
 })
 
+test('scan: skips a built bundle, keeps the authored source', async () => {
+  const d = await project({
+    'package.json': '{"type":"module"}',
+    // The author's own file: a real innerHTML hole from the network.
+    'src/ui.js': `const ws = new WebSocket('ws://x')\nws.onmessage = e => { chat.innerHTML = JSON.parse(e.data).text }`,
+    // The built bundle: library code plus the app, minified, with a source map. Must be ignored.
+    'public/bundle.js': `function lib(e){el.innerHTML=e}` + 'x'.repeat(6000) + `\n//# sourceMappingURL=bundle.js.map`,
+  })
+  const r = scan(d)
+  assert.ok(r.found.some(f => f.rule === 'html' && f.at.includes('src/ui.js')), 'authored source still scanned')
+  assert.ok(!r.found.some(f => f.at.includes('public/bundle.js')), 'nothing from the built bundle: ' + JSON.stringify(r.found.map(f => f.at)))
+})
+
 test('secrets: finds real keys, ignores placeholders and public keys', () => {
   assert.ok(secrets('const k = "sk_live_' + 'a'.repeat(28) + '"').some(s => s.sure), 'stripe')
   assert.ok(secrets('AWS=AKIA' + 'ABCDEFGHIJKLMNOP').some(s => s.sure), 'aws')

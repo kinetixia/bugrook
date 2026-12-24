@@ -25,6 +25,9 @@ export function readProject(root) {
   for (const f of list) {
     if (!CODE.has(kind(f)) || /\.d\.ts$/.test(f)) continue
     const text = read(root, f, 1e6); if (!text || text.length / text.split('\n').length > 400) continue
+    // A built bundle (a sourceMappingURL comment, or a minified line) holds library code, not the author's own.
+    // Its findings point at three.js and the like, and the authored source is read on its own, so skip it.
+    if (/(^|\n)\/\/[#@]\s*sourceMappingURL=/.test(text) || /[^\n]{5000,}/.test(text)) continue
     for (const u of units(f, text)) { const tree = ast(u.text, f); if (tree) mods.push({ file: f, text: u.text, shift: u.line, tree, imports: [] }) }
   }
   for (const m of mods) walk(m.tree.program, n => {

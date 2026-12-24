@@ -23,7 +23,7 @@ async function withServer(fixed, work) {
 test('secure: reads the harbour code and finds the server holes', { skip: !browser, timeout: 290000 }, async () => {
   await withServer(false, async (w, port) => {
     await writeFile(join(w, 'route.json'), '{"seconds":5,"ready":"true","steps":[{"at":1,"press":"KeyT"},{"at":1.5,"press":"KeyB"},{"at":2,"press":"KeyE"},{"at":2.5,"hold":"KeyD","for":1}]}')
-    const r = await run(w, {}, 'secure', `http://127.0.0.1:${port}`, '--online', `http://127.0.0.1:${port}/?online=1`, '--route', join(w, 'route.json'))
+    const r = await run(w, {}, 'secure', `http://127.0.0.1:${port}`, '--online', '?online=1', '--route', join(w, 'route.json'))
     assert.equal(r.code, 0, r.out)
     assert.match(r.out, /whole message is copied|stored as it came/i)
     assert.match(r.out, /no JSON throws|catch/i)

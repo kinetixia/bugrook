@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.2
+
+- `secure` no longer scans built bundles (a `sourceMappingURL` comment or a minified line), so three.js and other library code inside them no longer raise false holes. The authored source is still read.
+- `secure --online ?online=1` (and `--online /play`) now works against an http dev-server address, not only a local folder.
+- `.sentinel/secure.json` no longer stores the parsed syntax trees (it was tens of MB); it keeps only the report.
+
 ## 0.1.1
 
 - Reads `.sentinel/route.json` by itself when `--route` is not given.

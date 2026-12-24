@@ -10280,7 +10280,7 @@ function readProject(root) {
     if (!CODE.has(kind(f)) || /\.d\.ts$/.test(f)) continue;
     let text = read(root, f, 1e6);
     if (!(!text || text.length / text.split(`
-`).length > 400))
+`).length > 400) && !(/(^|\n)\/\/[#@]\s*sourceMappingURL=/.test(text) || /[^\n]{5000,}/.test(text)))
       for (let u of units(f, text)) {
         let tree = ast(u.text, f);
         tree && mods.push({ file: f, text: u.text, shift: u.line, tree, imports: [] });
@@ -10980,7 +10980,7 @@ A folder is served on this computer. An http address is used as given (for a dev
   --online <address>    the multiplayer version, if it needs its own address or ?online
   --only  a,b           for play: only these trials ()`;
 async function withGame(target, o, work) {
-  let local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null, url = site?.url ?? target, browser = await launch({ software: !0 }), saved = join6(".sentinel", "route.json"), routeFile = o.route ? resolve(o.route) : existsSync3(saved) ? resolve(saved) : null, route = readRoute(routeFile), online = o.online ? /^https?:/.test(o.online) ? o.online : local ? url.replace(/\/$/, "") + (o.online.startsWith("?") ? o.online : "/" + o.online.replace(/^\//, "")) : o.online : null, ctx = { browser, url, online, route, routeFile, view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 6e4 };
+  let local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null, url = site?.url ?? target, browser = await launch({ software: !0 }), saved = join6(".sentinel", "route.json"), routeFile = o.route ? resolve(o.route) : existsSync3(saved) ? resolve(saved) : null, route = readRoute(routeFile), base = url.replace(/\/$/, ""), online = o.online ? /^https?:/.test(o.online) ? o.online : o.online.startsWith("?") ? base + o.online : base + "/" + o.online.replace(/^\//, "") : null, ctx = { browser, url, online, route, routeFile, view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 6e4 };
   try {
     return await work(ctx);
   } finally {
@@ -11005,7 +11005,7 @@ async function main(argv, say = console.log) {
     say("Reading the code ..."), r.live = await dig(ctx, code2, say);
   }).catch((e) => {
     r.liveError = e.message;
-  }) : say("Reading the code ..."), await save("secure.json", r), say(`
+  }) : say("Reading the code ..."), await save("secure.json", { ...r, scan: { found: code2.found, files: code2.files, server: code2.server } }), say(`
 ` + secureReport(r, { target })), 0;
 }
 
