@@ -1,0 +1,10 @@
+{
+  "name": "sentinel",
+  "displayName": "sentinel",
+  "version": "0.1.0",
+  "description": "Debugging and security for browser games. Plays the game as a rough player to find bugs, reads the server code for holes, then plays a cheater against the server to prove them.",
+  "author": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
+  "repository": "https://github.com/kinetixia/sentinel",
+  "license": "MIT",
+  "keywords": ["game", "security", "debug", "playtest", "browser", "threejs", "webgl", "multiplayer", "websocket", "cheating", "xss"]
+}

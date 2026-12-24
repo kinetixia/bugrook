@@ -1,0 +1,52 @@
+import { resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { launch } from './chrome.mjs'
+import { serve } from './server.mjs'
+import { readRoute } from './run.mjs'
+import { play } from './play.mjs'
+import { who } from './who.mjs'
+import { scan } from './scan.mjs'
+import { dig } from './dig.mjs'
+import { playReport, whoReport } from './report.mjs'
+import { secureReport } from './secure-report.mjs'
+import { Sources } from './source.mjs'
+import { save } from './store.mjs'
+
+const HELP = `sentinel: finds bugs and security holes in a browser game, and proves them by playing
+
+  play   <address or folder>        play the game as a rough player and report what breaks
+  secure <address or folder>        read the code for holes, then play a cheater to confirm them
+  who    <address or folder> <value> [when]   which line of code sets a value (e.g. game.player.hp)
+
+A folder is served on this computer. An http address is used as given (for a dev server).
+
+  --route <file.json>   what the player does; without it only the start of the game is seen
+  --online <address>    the multiplayer version, if it needs its own address or ?online
+  --only  a,b           for play: only these trials (${''})`
+
+async function withGame(target, o, work) {
+  const local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null
+  const url = site?.url ?? target, browser = await launch({ software: true })
+  const route = readRoute(o.route), online = o.online ? (/^https?:/.test(o.online) ? o.online : local ? url.replace(/\/$/, '') + (o.online.startsWith('?') ? o.online : '/' + o.online.replace(/^\//, '')) : o.online) : null
+  const ctx = { browser, url, online, route, routeFile: o.route && resolve(o.route), view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 60000 }
+  try { return await work(ctx) } finally { await browser.stop(); site?.stop() }
+}
+export async function main(argv, say = console.log) {
+  const { values: o, positionals: [cmd, target, ...rest] } = parseArgs({ args: argv, allowPositionals: true, options: { route: { type: 'string' }, online: { type: 'string' }, only: { type: 'string' }, json: { type: 'boolean' }, help: { type: 'boolean' } } })
+  if (o.help || !['play', 'secure', 'who'].includes(cmd) || !target) { say(HELP); return o.help ? 0 : 1 }
+  if (cmd === 'play') return withGame(target, o, async ctx => {
+    const r = await play(ctx, say, o.only?.split(',')); await save('view.png', Buffer.from(r.png ?? '', 'base64')); await save('play.json', r)
+    say('\n' + (o.json ? JSON.stringify(r.found, null, 1) : playReport(r, { target, route: ctx.route, routeFile: ctx.routeFile }))); return 0
+  })
+  if (cmd === 'who') return withGame(target, o, async ctx => { const t = await who(ctx, rest[0], rest[1]); say(whoReport(t, rest[0], rest[1])); return 0 })
+  // secure: read the code first (no browser needed for that), then play a cheater if the game goes online.
+  const root = /^https?:/.test(target) ? process.cwd() : resolve(target)
+  const code = scan(root)
+  const needsLive = code.server.length > 0 || code.found.some(f => f.message)
+  const r = { scan: code }
+  if (needsLive) await withGame(target, o, async ctx => { say('Reading the code ...'); r.live = await dig(ctx, code, say) }).catch(e => { r.liveError = e.message })
+  else say('Reading the code ...')
+  await save('secure.json', r)
+  say('\n' + secureReport(r, { target }))
+  return 0
+}

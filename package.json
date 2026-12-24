@@ -1,0 +1,27 @@
+{
+  "name": "sentinel",
+  "version": "0.1.0",
+  "description": "Debugging and security for browser games: plays the game, makes trouble, plays a cheater against its server and proves that a fix worked.",
+  "private": true,
+  "license": "MIT",
+  "author": "Kinetixia <kinetixia@proton.me>",
+  "type": "module",
+  "bin": {
+    "sentinel": "dist/sentinel.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node src/build.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@babel/parser": "^8.1.9",
+    "esbuild": "^0.28.2",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}
