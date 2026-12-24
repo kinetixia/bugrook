@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/banner-still.webp">
+  <img src="images/banner.webp" width="100%" alt="Napis sentinel ze stalowych liter na ceglanej ścianie w nocy. Snop latarki przesuwa się po literach i znajduje za literą n zielonego żuka, kamera obraca się w jego stronę, a żuk ucieka, cały czas w świetle">
+</picture>
+
 <h1 align="center">sentinel</h1>
 
 <p align="center"><strong>Znajduje błędy i dziury w Twojej grze i udowadnia je, grając</strong></p>

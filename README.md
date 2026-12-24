@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/banner-still.webp">
+  <img src="docs/images/banner.webp" width="100%" alt="The word sentinel in steel letters on a brick wall at night. The beam of a torch slides along the letters and finds a green beetle behind the letter n, a security camera turns to look, and the beetle runs away with the light on its back">
+</picture>
+
 <h1 align="center">sentinel</h1>
 
 <p align="center"><strong>Finds the bugs and the holes in your game, and proves them by playing</strong></p>
