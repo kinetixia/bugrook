@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 // src/main.mjs
-import { resolve } from "node:path";
+import { existsSync as existsSync3 } from "node:fs";
+import { resolve, join as join6 } from "node:path";
 import { parseArgs } from "node:util";
 
 // src/chrome.mjs
@@ -331,7 +332,7 @@ var TRIALS = {
           sig: `speed ${h.t.label} ${h.what}`,
           group: `${h.what} ${h.full}`,
           names: [h.t.label],
-          level: "wrong",
+          level: h.full ? "wrong" : "note",
           trial,
           watch: { uuid: h.t.uuid, label: h.t.label, part: h.what === "way" ? "position" : "quaternion" },
           title: h.full ? `${h.t.label} ${h.what === "way" ? "moves" : "turns"} per frame, not per second` : `${h.t.label} ${h.what === "way" ? "moves" : "turns"} differently on fast and slow screens`,
@@ -10817,7 +10818,7 @@ async function dig(ctx, scan2, say) {
 var HEAD = { broken: "BROKEN", wrong: "WRONG", note: "NOTES" }, lines = (p, i) => [`${i}. ${p.title}  [${p.id}]`, ...p.detail.map((d) => `   ${d}`), ...p.at?.length ? [`   ${p.wrote ? "Written" : "At"}: ${p.at[0].at}${p.at[0].fn ? ` in ${p.at[0].fn}` : ""}${p.at[0].code ? `   ${p.at[0].code}` : ""}`, ...p.at.slice(1).map((a) => `       called from ${a.at}${a.fn ? ` in ${a.fn}` : ""}`)] : []];
 function playReport(r, game) {
   let out = [], f = r.facts;
-  out.push(`${game.target}: ${f.version ? `three.js r${f.version}, ${f.objects} objects` : f.webgl ? "WebGL without three.js" : "no WebGL"}. Route: ${game.route.seconds} s, ${game.route.steps.length} steps. Tried: ${r.tried.join(", ")}.`), game.routeFile || out.push("No route was given, so sentinel saw only what happens without a player. Write .sentinel/route.json and play again."), f.iframe && out.push(`The game sits in a frame. Play ${f.iframe} directly.`);
+  out.push(`${game.target}: ${f.version ? `three.js r${f.version}, ${f.objects} objects` : f.webgl ? "WebGL without three.js" : "no WebGL"}. Route: ${game.route.seconds} s, ${game.route.steps.length} steps. Tried: ${r.tried.join(", ")}.`), game.routeFile ? game.savedRoute && out.push("Route read from .sentinel/route.json.") : out.push("No route was given, so sentinel saw only what happens without a player. Write .sentinel/route.json and play again."), f.iframe && out.push(`The game sits in a frame. Play ${f.iframe} directly.`);
   let n = 0;
   for (let level of ["broken", "wrong", "note"]) {
     let list = r.found.filter((p) => p.level === level);
@@ -10979,7 +10980,7 @@ A folder is served on this computer. An http address is used as given (for a dev
   --online <address>    the multiplayer version, if it needs its own address or ?online
   --only  a,b           for play: only these trials ()`;
 async function withGame(target, o, work) {
-  let local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null, url = site?.url ?? target, browser = await launch({ software: !0 }), route = readRoute(o.route), online = o.online ? /^https?:/.test(o.online) ? o.online : local ? url.replace(/\/$/, "") + (o.online.startsWith("?") ? o.online : "/" + o.online.replace(/^\//, "")) : o.online : null, ctx = { browser, url, online, route, routeFile: o.route && resolve(o.route), view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 6e4 };
+  let local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null, url = site?.url ?? target, browser = await launch({ software: !0 }), saved = join6(".sentinel", "route.json"), routeFile = o.route ? resolve(o.route) : existsSync3(saved) ? resolve(saved) : null, route = readRoute(routeFile), online = o.online ? /^https?:/.test(o.online) ? o.online : local ? url.replace(/\/$/, "") + (o.online.startsWith("?") ? o.online : "/" + o.online.replace(/^\//, "")) : o.online : null, ctx = { browser, url, online, route, routeFile, view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 6e4 };
   try {
     return await work(ctx);
   } finally {
@@ -10993,7 +10994,7 @@ async function main(argv, say = console.log) {
   if (cmd === "play") return withGame(target, o, async (ctx) => {
     let r2 = await play(ctx, say, o.only?.split(","));
     return await save("view.png", Buffer.from(r2.png ?? "", "base64")), await save("play.json", r2), say(`
-` + (o.json ? JSON.stringify(r2.found, null, 1) : playReport(r2, { target, route: ctx.route, routeFile: ctx.routeFile }))), 0;
+` + (o.json ? JSON.stringify(r2.found, null, 1) : playReport(r2, { target, route: ctx.route, routeFile: ctx.routeFile, savedRoute: !o.route && !!ctx.routeFile }))), 0;
   });
   if (cmd === "who") return withGame(target, o, async (ctx) => {
     let t = await who(ctx, rest[0], rest[1]);

@@ -1,4 +1,5 @@
-import { resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { resolve, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { launch } from './chrome.mjs'
 import { serve } from './server.mjs'
@@ -27,8 +28,10 @@ A folder is served on this computer. An http address is used as given (for a dev
 async function withGame(target, o, work) {
   const local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null
   const url = site?.url ?? target, browser = await launch({ software: true })
-  const route = readRoute(o.route), online = o.online ? (/^https?:/.test(o.online) ? o.online : local ? url.replace(/\/$/, '') + (o.online.startsWith('?') ? o.online : '/' + o.online.replace(/^\//, '')) : o.online) : null
-  const ctx = { browser, url, online, route, routeFile: o.route && resolve(o.route), view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 60000 }
+  // The route: --route if given, else .sentinel/route.json in the folder the game runs from.
+  const saved = join('.sentinel', 'route.json'), routeFile = o.route ? resolve(o.route) : existsSync(saved) ? resolve(saved) : null
+  const route = readRoute(routeFile), online = o.online ? (/^https?:/.test(o.online) ? o.online : local ? url.replace(/\/$/, '') + (o.online.startsWith('?') ? o.online : '/' + o.online.replace(/^\//, '')) : o.online) : null
+  const ctx = { browser, url, online, route, routeFile, view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 60000 }
   try { return await work(ctx) } finally { await browser.stop(); site?.stop() }
 }
 export async function main(argv, say = console.log) {
@@ -36,7 +39,7 @@ export async function main(argv, say = console.log) {
   if (o.help || !['play', 'secure', 'who'].includes(cmd) || !target) { say(HELP); return o.help ? 0 : 1 }
   if (cmd === 'play') return withGame(target, o, async ctx => {
     const r = await play(ctx, say, o.only?.split(',')); await save('view.png', Buffer.from(r.png ?? '', 'base64')); await save('play.json', r)
-    say('\n' + (o.json ? JSON.stringify(r.found, null, 1) : playReport(r, { target, route: ctx.route, routeFile: ctx.routeFile }))); return 0
+    say('\n' + (o.json ? JSON.stringify(r.found, null, 1) : playReport(r, { target, route: ctx.route, routeFile: ctx.routeFile, savedRoute: !o.route && !!ctx.routeFile }))); return 0
   })
   if (cmd === 'who') return withGame(target, o, async ctx => { const t = await who(ctx, rest[0], rest[1]); say(whoReport(t, rest[0], rest[1])); return 0 })
   // secure: read the code first (no browser needed for that), then play a cheater if the game goes online.

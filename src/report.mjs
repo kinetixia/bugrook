@@ -5,6 +5,7 @@ export function playReport(r, game) {
   const out = [], f = r.facts
   out.push(`${game.target}: ${f.version ? `three.js r${f.version}, ${f.objects} objects` : f.webgl ? 'WebGL without three.js' : 'no WebGL'}. Route: ${game.route.seconds} s, ${game.route.steps.length} steps. Tried: ${r.tried.join(', ')}.`)
   if (!game.routeFile) out.push('No route was given, so sentinel saw only what happens without a player. Write .sentinel/route.json and play again.')
+  else if (game.savedRoute) out.push('Route read from .sentinel/route.json.')
   if (f.iframe) out.push(`The game sits in a frame. Play ${f.iframe} directly.`)
   let n = 0
   for (const level of ['broken', 'wrong', 'note']) {

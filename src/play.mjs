@@ -66,7 +66,7 @@ export const TRIALS = {
       for (const h of hits.values()) {
         if (hits.has(`${h.t.parent} ${h.what}`)) continue
         const old = out.find(o => o.group === `${h.what} ${h.full}`); if (old) { old.names.push(h.t.label); continue }
-        out.push({ sig: `speed ${h.t.label} ${h.what}`, group: `${h.what} ${h.full}`, names: [h.t.label], level: 'wrong', trial, watch: { uuid: h.t.uuid, label: h.t.label, part: h.what === 'way' ? 'position' : 'quaternion' },
+        out.push({ sig: `speed ${h.t.label} ${h.what}`, group: `${h.what} ${h.full}`, names: [h.t.label], level: h.full ? 'wrong' : 'note', trial, watch: { uuid: h.t.uuid, label: h.t.label, part: h.what === 'way' ? 'position' : 'quaternion' },
           title: h.full ? `${h.t.label} ${h.what === 'way' ? 'moves' : 'turns'} per frame, not per second` : `${h.t.label} ${h.what === 'way' ? 'moves' : 'turns'} differently on fast and slow screens`,
           detail: [`The same route: ${Math.round(h.lo * 100)}% of the ${h.what === 'way' ? 'way' : 'turn'} at 30 FPS, 100% at 60, ${Math.round(h.hi * 100)}% at 120.`] })
       }

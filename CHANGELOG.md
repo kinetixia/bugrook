@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.1
+
+- Reads `.sentinel/route.json` by itself when `--route` is not given.
+- Movement that differs on fast and slow screens without the clean per-frame doubling (often an autonomous crowd) goes to NOTES, not WRONG.
+- The skill now says to give the command a long timeout.
+
 ## 0.1.0
 
 First version.

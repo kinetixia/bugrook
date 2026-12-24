@@ -7,11 +7,13 @@ description: "Find and fix bugs and security holes in a browser game or an ordin
 
 Command: `node "${CLAUDE_PLUGIN_ROOT}/dist/sentinel.mjs"`, run in the game's project folder. It needs Node 20 and Chrome, Edge, Brave or Chromium. Only ever point it at a game the creator owns or is allowed to test.
 
+`play` and `secure` open the game many times, so a full run takes a few minutes, longer on a computer without a graphics card. Give the command a long timeout (ten minutes or more), or Claude Code cuts it off at two.
+
 sentinel judges on the route it plays, so the route must reach the part that matters. Never say a hole is real on the code alone: play it and show that it goes through, or say plainly that it is only a suspicion from the code.
 
 ## 1. Write the route
 
-Write what the player does into `.sentinel/route.json`, or sentinel only sees the start screen. Read the game's code for its keys, menus and the keys that talk to the server (chat, buy, move).
+Write what the player does into `.sentinel/route.json` (sentinel reads it by itself; or pass `--route <file>`), or sentinel only sees the start screen. Read the game's code for its keys, menus and the keys that talk to the server (chat, buy, move).
 
 ```json
 { "seconds": 10, "ready": "window.game?.started",

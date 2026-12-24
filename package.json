@@ -1,6 +1,6 @@
 {
   "name": "sentinel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Debugging and security for browser games: plays the game, makes trouble, plays a cheater against its server and proves that a fix worked.",
   "private": true,
   "license": "MIT",
