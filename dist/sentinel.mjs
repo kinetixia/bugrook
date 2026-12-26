@@ -5,6 +5,20 @@ import { existsSync as existsSync3 } from "node:fs";
 import { resolve, join as join6 } from "node:path";
 import { parseArgs } from "node:util";
 
+// src/session.mjs
+async function session(site, launch2, work) {
+  try {
+    let browser = await launch2();
+    try {
+      return await work(browser);
+    } finally {
+      await browser.stop();
+    }
+  } finally {
+    await site?.stop();
+  }
+}
+
 // src/chrome.mjs
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -83,7 +97,7 @@ async function launch({ show = !1, width = 1280, height = 720, software = !1 } =
       if (mine.has(m.sessionId)) for (let f of on.get(m.method) ?? []) f(m.params, m.sessionId);
     };
     return listeners.add(hear), {
-      send: (method, params, session2 = sessionId) => send(method, params, session2),
+      send: (method, params, session3 = sessionId) => send(method, params, session3),
       on: (method, f) => {
         on.set(method, [...on.get(method) ?? [], f]);
       },
@@ -120,6 +134,12 @@ async function serve(dir, { isolate = !1 } = {}) {
     try {
       let p = await realpath(join2(root, decodeURIComponent(new URL(q.url, "http://x").pathname)));
       if ((await stat(p)).isDirectory() && (p = await realpath(join2(p, "index.html"))), p !== root && !p.startsWith(root + sep)) throw 0;
+      if (p.endsWith(".pack") && q.headers.range) {
+        let size = (await stat(p)).size, match = /^bytes=(\d+)-(\d+)$/.exec(q.headers.range), start = Number(match?.[1]), end = Number(match?.[2]);
+        if (!match || start > end || end >= size) return s.writeHead(416, { "Content-Range": "bytes */" + size }).end();
+        s.writeHead(206, { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 }), createReadStream(p, { start, end }).on("error", () => s.destroy()).pipe(s);
+        return;
+      }
       s.writeHead(200, { "content-type": TYPES[extname(p).slice(1).toLowerCase()] ?? "application/octet-stream", "content-length": (await stat(p)).size, "cache-control": "no-store", ...isolate ? { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "credentialless" } : {} }), createReadStream(p).on("error", () => s.destroy()).pipe(s);
     } catch {
       s.writeHead(404).end();
@@ -184,7 +204,7 @@ async function open(browser, { url, route, view = {}, config = {}, gone = null, 
     r && (r.done = !0, failed && !p.canceled && (r.failed = p.errorText), lastNet = Date.now());
   };
   tab.on("Network.loadingFinished", over(!1)), tab.on("Network.loadingFailed", over(!0)), tab.on("Page.javascriptDialogOpening", () => tab.send("Page.handleJavaScriptDialog", { accept: !0 }).catch(() => {
-  })), tab.on("Fetch.requestPaused", (p, session2) => tab.send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 404, body: "" }, session2).catch(() => {
+  })), tab.on("Fetch.requestPaused", (p, session3) => tab.send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 404, body: "" }, session3).catch(() => {
   })), tab.on("Target.attachedToTarget", (p) => {
     tab.adopt(p.sessionId), tab.send("Runtime.runIfWaitingForDebugger", {}, p.sessionId).catch(() => {
     });
@@ -254,7 +274,7 @@ delete globalThis.__sentinelConfig;
 // src/play.mjs
 import { createHash } from "node:crypto";
 var plain = (m) => m.replace(/https?:\/\/[^\s"')]+/g, "URL").replace(/-?\d+(\.\d+)?/g, "#").slice(0, 160), idOf = (...p) => createHash("sha256").update(p.join("|")).digest("hex").slice(0, 6), round = (v) => Math.abs(v) >= 100 ? Math.round(v) : +v.toFixed(2), LEVEL = { broken: 0, wrong: 1, note: 2 };
-async function session(ctx, config = {}, more = {}, work = (r) => r.play()) {
+async function session2(ctx, config = {}, more = {}, work = (r) => r.play()) {
   let r = await open(ctx.browser, { url: ctx.url, route: more.route ?? ctx.route, view: ctx.view, config: { blind: !0, ...config }, gone: more.gone, patience: ctx.patience });
   try {
     let never = "";
@@ -292,7 +312,7 @@ var TRIALS = {
   // Nothing special. Errors here meet every player.
   calm: {
     say: "a calm run",
-    go: (ctx, a, c) => session(ctx, { ...c, blind: !!c.trap }, {}, async (r) => (await r.play(), { png: (await r.picture()).toString("base64") })),
+    go: (ctx, a, c) => session2(ctx, { ...c, blind: !!c.trap }, {}, async (r) => (await r.play(), { png: (await r.picture()).toString("base64") })),
     judge(ctx, a, f) {
       if (f.never) return [{ sig: "never", level: "broken", title: "The game does not start", detail: [f.never], trial: { name: "calm" } }, ...common(ctx, f, { name: "calm" }, "while loading")];
       let out = common(ctx, f, { name: "calm" }, "during normal play");
@@ -307,7 +327,7 @@ var TRIALS = {
   speed: {
     say: "screens with 30 and 120 frames per second",
     async go(ctx, a, c) {
-      let slow = await session(ctx, { ...c, fps: 30 }), fast = await session(ctx, { ...c, fps: 120 });
+      let slow = await session2(ctx, { ...c, fps: 30 }), fast = await session2(ctx, { ...c, fps: 120 });
       return { ...fast, slow, errors: [...slow.errors, ...fast.errors], bad: slow.bad.count ? slow.bad : fast.bad, never: slow.never || fast.never };
     },
     judge(ctx, a, f) {
@@ -346,7 +366,7 @@ var TRIALS = {
   // The player answers a message and comes back a minute later.
   away: {
     say: "a minute in another window",
-    go: (ctx, a, c) => session(ctx, c, {}, async (r) => {
+    go: (ctx, a, c) => session2(ctx, c, {}, async (r) => {
       await r.play(Math.floor(r.length / 2)), await r.tab.run("__sentinel.away(60000)"), await r.play(), await r.more(60);
     }),
     judge(ctx, a, f) {
@@ -368,7 +388,7 @@ var TRIALS = {
     say: "leaving the window with a key held down",
     when: (ctx) => ctx.route.steps.some((s) => s.down),
     async go(ctx, a, c) {
-      let first = ctx.route.steps.find((s) => s.down), route = { ...ctx.route, steps: ctx.route.steps.filter((s) => s.at <= first.at && !s.up) }, go = (up) => session(ctx, c, { route }, async (r) => {
+      let first = ctx.route.steps.find((s) => s.down), route = { ...ctx.route, steps: ctx.route.steps.filter((s) => s.at <= first.at && !s.up) }, go = (up) => session2(ctx, c, { route }, async (r) => {
         if (await r.play(Math.min(r.length, Math.round((first.at + 0.5) * 60))), up) for (let s of route.steps) s.down && await act(r.tab, { up: s.down });
         await r.tab.run("__sentinel.blur()"), await r.more(120), await r.tab.run("__sentinel.forget()"), await r.more(60);
       }), free = await go(!0);
@@ -388,7 +408,7 @@ var TRIALS = {
   // A phone turned around, or a window made smaller.
   resize: {
     say: "a window that changes its size",
-    go: (ctx, a, c) => session(ctx, c, {}, async (r) => {
+    go: (ctx, a, c) => session2(ctx, c, {}, async (r) => {
       await r.play(Math.floor(r.length / 3));
       let before = (await r.facts()).shape;
       await r.size(420, 860), await sleep(150), await r.more(30);
@@ -406,7 +426,7 @@ var TRIALS = {
   graphics: {
     say: "a graphics card that is gone for a moment",
     when: (ctx) => ctx.calm.webgl > 0 && !ctx.calm.picture?.flat,
-    go: (ctx, a, c) => session(ctx, { ...c, blind: !1 }, {}, async (r) => {
+    go: (ctx, a, c) => session2(ctx, { ...c, blind: !1 }, {}, async (r) => {
       await r.play(Math.min(r.length, 60)), await r.tab.run("__sentinel.lose()"), await sleep(100), await r.more(20), await r.tab.run("__sentinel.restore()"), await sleep(200), await r.more(40);
     }),
     judge(ctx, a, f) {
@@ -424,7 +444,7 @@ var TRIALS = {
         return (kinds[e] = (kinds[e] ?? 0) + 1) <= 2;
       }).slice(0, 6).map((r) => ({ url: r.url.replace(ctx.url, "") }));
     },
-    go: (ctx, a, c) => session({ ...ctx, patience: Math.min(ctx.patience, 15e3) }, c, { gone: [new URL(a.url, ctx.url).href] }),
+    go: (ctx, a, c) => session2({ ...ctx, patience: Math.min(ctx.patience, 15e3) }, c, { gone: [new URL(a.url, ctx.url).href] }),
     judge(ctx, a, f) {
       let name2 = a.url.split("?")[0].split("/").pop(), trial = { name: "missing", args: a };
       return f.never ? [{ sig: `never ${name2}`, level: "broken", title: `Without ${name2} the game never starts`, trial, detail: ["One lost file on a weak connection is enough. The player sees no explanation. Handle the failure: try again, use a stand-in or say what happened."], stack: f.errors[0]?.stack }] : common(ctx, f, trial, `when ${name2} does not arrive`).map((p) => ({ ...p, title: `${name2} missing: ${p.title}`, sig: `${name2} ${p.sig}` }));
@@ -441,7 +461,7 @@ var TRIALS = {
       }
       return (json ? [v.slice(0, Math.ceil(v.length / 2)), "null", "{}"] : ["", "undefined"]).map((bad, i) => ({ key: key2, bad: json ? ["cut in half", "null", "{}"][i] : ["empty", "undefined"][i], half: json && !i }));
     }),
-    go: (ctx, a, c) => session({ ...ctx, patience: Math.min(ctx.patience, 15e3) }, { ...c, storage: { [a.key]: a.half ? cut(ctx.storage[a.key]) : a.bad === "empty" ? "" : a.bad } }),
+    go: (ctx, a, c) => session2({ ...ctx, patience: Math.min(ctx.patience, 15e3) }, { ...c, storage: { [a.key]: a.half ? cut(ctx.storage[a.key]) : a.bad === "empty" ? "" : a.bad } }),
     judge(ctx, a, f) {
       let trial = { name: "save", args: a }, found = common(ctx, f, trial, `with "${a.key}" ${a.bad === "cut in half" || a.bad === "empty" ? a.bad : `set to ${a.bad}`}`);
       if (!f.never && !found.length) return [];
@@ -453,7 +473,7 @@ var TRIALS = {
   offline: {
     say: "a connection that breaks off",
     when: (ctx) => ctx.sockets?.length > 0,
-    go: (ctx, a, c) => session(ctx, c, {}, async (r) => {
+    go: (ctx, a, c) => session2(ctx, c, {}, async (r) => {
       await r.play(Math.floor(r.length / 2));
       let n = (await r.tab.run("__sentinel.sockets()")).length;
       await r.tab.run("__sentinel.drop()"), await sleep(100);
@@ -471,7 +491,7 @@ var TRIALS = {
   mash: {
     say: "wild keys and clicks",
     each: () => [1, 2, 3].map((seed) => ({ seed })),
-    go: (ctx, a, c) => session(ctx, c, { route: a.steps ? { ...ctx.route, steps: a.steps, seconds: a.seconds } : wild(ctx, a.seed) }),
+    go: (ctx, a, c) => session2(ctx, c, { route: a.steps ? { ...ctx.route, steps: a.steps, seconds: a.seconds } : wild(ctx, a.seed) }),
     judge: (ctx, a, f) => common(ctx, f, { name: "mash", args: a }, "while keys were hit wildly")
   }
 }, cut = (v) => v.slice(0, Math.ceil(v.length / 2)), stretched = (s, when, trial) => ({ sig: "stretched", level: "wrong", title: `The picture is stretched ${when}`, trial, detail: [`The camera thinks the picture is ${s.camera.toFixed(2)} times as wide as high, the canvas is ${s.canvas.toFixed(2)}. Set camera.aspect and call updateProjectionMatrix() when the size changes.`] });
@@ -503,7 +523,7 @@ async function shrink(ctx, p, say) {
 async function explain(ctx, p) {
   let target = p.bad && ["position", "quaternion", "scale"].includes(p.bad.part) ? { uuid: p.bad.uuid, label: p.bad.label, part: p.bad.part, keys: { position: ["x", "y", "z"], quaternion: ["_x", "_y", "_z", "_w"], scale: ["x", "y", "z"] }[p.bad.part] } : p.watch ? { ...p.watch, any: !0, keys: p.watch.part === "position" ? ["x", "y", "z"] : ["_x", "_y", "_z", "_w"] } : null;
   if (target) {
-    let t = (await (target.any ? session(ctx, { trap: target }) : TRIALS[p.trial.name].go(ctx, p.trial.args ?? {}, { trap: target }))).trap;
+    let t = (await (target.any ? session2(ctx, { trap: target }) : TRIALS[p.trial.name].go(ctx, p.trial.args ?? {}, { trap: target }))).trap;
     p.stack = target.any ? t?.writers[0]?.stack : t?.hit?.stack ?? p.stack, t?.hit?.born && p.detail.push("It is wrong from the moment the object is made."), p.stack && (p.wrote = !0);
   }
   p.at = p.stack ? await ctx.sources.mine(p.stack, 4) : [];
@@ -519,7 +539,7 @@ async function play(ctx, say, only) {
   say("Playing the route in peace ...");
   let calm = await TRIALS.calm.go(ctx, {}, {});
   if (ctx.calm = calm, ctx.calmAsleep = calm.asleep, ctx.known = /* @__PURE__ */ new Set(), add(TRIALS.calm.judge(ctx, {}, calm)), !calm.never) {
-    ctx.known = new Set(found.map((p) => p.sig)), ctx.again = await session(ctx, {}, {}, async (r) => (await r.play(), { storage: await r.tab.run("__sentinel.storage()"), sockets: await r.tab.run("__sentinel.sockets()") })), ctx.storage = ctx.again.extra?.storage, ctx.sockets = ctx.again.extra?.sockets;
+    ctx.known = new Set(found.map((p) => p.sig)), ctx.again = await session2(ctx, {}, {}, async (r) => (await r.play(), { storage: await r.tab.run("__sentinel.storage()"), sockets: await r.tab.run("__sentinel.sockets()") })), ctx.storage = ctx.again.extra?.storage, ctx.sockets = ctx.again.extra?.sockets;
     for (let [name2, t] of Object.entries(TRIALS)) {
       if (name2 === "calm" || only && !only.includes(name2) || t.when && !t.when(ctx)) continue;
       let list = t.each ? t.each(ctx) : [{}];
@@ -10964,7 +10984,9 @@ var HOME = ".sentinel";
 var save = async (f, data) => {
   let to = join5(HOME, f);
   return await mkdir(dirname2(to), { recursive: !0 }), await writeFile(join5(HOME, ".gitignore"), `*
-`), await writeFile(to, typeof data == "string" || Buffer.isBuffer(data) ? data : JSON.stringify(data, null, 1)), to;
+`, { flag: "wx" }).catch((e) => {
+    if (e.code !== "EEXIST") throw e;
+  }), await writeFile(to, typeof data == "string" || Buffer.isBuffer(data) ? data : JSON.stringify(data, null, 1)), to;
 };
 
 // src/main.mjs
@@ -10980,26 +11002,60 @@ A folder is served on this computer. An http address is used as given (for a dev
   --online <address>    the multiplayer version, if it needs its own address or ?online
   --only  a,b           for play: only these trials ()`;
 async function withGame(target, o, work) {
-  let local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null, url = site?.url ?? target, browser = await launch({ software: !0 }), saved = join6(".sentinel", "route.json"), routeFile = o.route ? resolve(o.route) : existsSync3(saved) ? resolve(saved) : null, route = readRoute(routeFile), base = url.replace(/\/$/, ""), online = o.online ? /^https?:/.test(o.online) ? o.online : o.online.startsWith("?") ? base + o.online : base + "/" + o.online.replace(/^\//, "") : null, ctx = { browser, url, online, route, routeFile, view: { width: 960, height: 540 }, sources: new Sources(local ? resolve(target) : process.cwd()), patience: 6e4 };
-  try {
-    return await work(ctx);
-  } finally {
-    await browser.stop(), site?.stop();
-  }
+  let saved = join6(".sentinel", "route.json"), routeFile = o.route ? resolve(o.route) : existsSync3(saved) ? resolve(saved) : null, route = readRoute(routeFile), local = !/^https?:/.test(target), site = local ? await serve(resolve(target)) : null;
+  return session(
+    site,
+    () => launch({ software: !0 }),
+    async (browser) => {
+      let url = site?.url ?? target, base = url.replace(/\/$/, ""), online = o.online ? /^https?:/.test(o.online) ? o.online : o.online.startsWith("?") ? base + o.online : base + "/" + o.online.replace(/^\//, "") : null, ctx = {
+        browser,
+        url,
+        online,
+        route,
+        routeFile,
+        view: { width: 960, height: 540 },
+        sources: new Sources(local ? resolve(target) : process.cwd()),
+        patience: 6e4
+      };
+      return await work(ctx);
+    }
+  );
 }
 async function main(argv, say = console.log) {
-  let { values: o, positionals: [cmd, target, ...rest] } = parseArgs({ args: argv, allowPositionals: !0, options: { route: { type: "string" }, online: { type: "string" }, only: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean" } } });
+  let {
+    values: o,
+    positionals: [cmd, target, ...rest]
+  } = parseArgs({
+    args: argv,
+    allowPositionals: !0,
+    options: {
+      route: { type: "string" },
+      online: { type: "string" },
+      only: { type: "string" },
+      json: { type: "boolean" },
+      help: { type: "boolean" }
+    }
+  });
   if (o.help || !["play", "secure", "who"].includes(cmd) || !target)
     return say(HELP), o.help ? 0 : 1;
-  if (cmd === "play") return withGame(target, o, async (ctx) => {
-    let r2 = await play(ctx, say, o.only?.split(","));
-    return await save("view.png", Buffer.from(r2.png ?? "", "base64")), await save("play.json", r2), say(`
-` + (o.json ? JSON.stringify(r2.found, null, 1) : playReport(r2, { target, route: ctx.route, routeFile: ctx.routeFile, savedRoute: !o.route && !!ctx.routeFile }))), 0;
-  });
-  if (cmd === "who") return withGame(target, o, async (ctx) => {
-    let t = await who(ctx, rest[0], rest[1]);
-    return say(whoReport(t, rest[0], rest[1])), 0;
-  });
+  if (cmd === "play")
+    return withGame(target, o, async (ctx) => {
+      let r2 = await play(ctx, o.json ? console.error : say, o.only?.split(","));
+      return await save("view.png", Buffer.from(r2.png ?? "", "base64")), await save("play.json", r2), say(
+        `
+` + (o.json ? JSON.stringify(r2.found, null, 1) : playReport(r2, {
+          target,
+          route: ctx.route,
+          routeFile: ctx.routeFile,
+          savedRoute: !o.route && !!ctx.routeFile
+        }))
+      ), 0;
+    });
+  if (cmd === "who")
+    return withGame(target, o, async (ctx) => {
+      let t = await who(ctx, rest[0], rest[1]);
+      return say(whoReport(t, rest[0], rest[1])), 0;
+    });
   let root = /^https?:/.test(target) ? process.cwd() : resolve(target), code2 = scan(root), needsLive = code2.server.length > 0 || code2.found.some((f) => f.message), r = { scan: code2 };
   return needsLive ? await withGame(target, o, async (ctx) => {
     say("Reading the code ..."), r.live = await dig(ctx, code2, say);

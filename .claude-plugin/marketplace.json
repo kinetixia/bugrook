@@ -1,5 +1,5 @@
 {
   "name": "sentinel",
   "owner": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
-  "plugins": [{ "name": "sentinel", "version": "0.1.1", "source": "./", "category": "development", "description": "Finds bugs and security holes in a browser game, and proves them by playing the game and a cheater against its own server." }]
+  "plugins": [{ "name": "sentinel", "version": "0.1.2", "source": "./", "category": "development", "description": "Finds bugs and security holes in a browser game, and proves them by playing the game and a cheater against its own server." }]
 }

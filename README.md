@@ -128,3 +128,13 @@ HOLES
 Not tested yet: a real graphics card, macOS and Windows, WebGPU drawing to the screen, Unreal and native (not web) builds.
 
 [Changes](CHANGELOG.md) · [Security](SECURITY.md) · [Sources and licences](NOTICE.md) · [MIT](LICENSE)
+
+## Local checks
+
+With Node.js 24, run `npm ci`, then `npm run lint`, `npm run types` and `npm test`. Run `npm run format` to apply Prettier to source and test files. The checks workflow is manual only.
+
+The CLI entry point is declared in `src/main.d.mts`. With `play --json`, read the result from stdout and progress from stderr.
+
+## Local gameplay checks
+
+The optional web/patrol.js module exposes patrol and Monitor. The patrol walks grid paths between entrances and samples the supplied ground probe every half metre. It reports unreachable entrances separately from probe failures. Monitor records a bounded input history and flags invalid positions, falls below a known surface, stalls and sustained heap growth. These are heuristics. The integrated street example calls them without external telemetry.
