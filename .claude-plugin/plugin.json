@@ -1,7 +1,7 @@
 {
   "name": "sentinel",
   "displayName": "sentinel",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Debugging and security for browser games. Plays the game as a rough player to find bugs, reads the server code for holes, then plays a cheater against the server to prove them.",
   "author": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
   "repository": "https://github.com/kinetixia/sentinel",

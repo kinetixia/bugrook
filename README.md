@@ -144,3 +144,7 @@ The optional web/patrol.js module exposes patrol and Monitor. The patrol walks g
 Import `FramePacer` from `web/patrol.js`. Create one `const frame = new FramePacer(30)` and pass the same object as the `frame` option to Ferret Sectors, Ruckus CrowdBudget and Kimpact. Call `frame.accept(now)` once per animation callback. When true, use the elapsed seconds since the previous accepted frame to simulate and draw. Reset the clock and the simulation timestamp when resuming.
 
 The clock reports `fps`, `p95` in milliseconds (capped at 250), and a workload `level` from 1 through 3. Level 2 is normal. Two slow windows reduce the workload and twelve comfortable windows allow more detail. These are frame intervals, not GPU timings.
+
+### Streaming checks
+
+Call `checkFrame(counts)` with the visibility counters after selection. Pair it with `FramePacer` to report frame timing separately from geometry and loading errors. Frame scheduling should never overwrite player graphics settings.

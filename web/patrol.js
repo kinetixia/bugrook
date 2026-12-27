@@ -121,3 +121,15 @@ export class FramePacer {
     return true
   }
 }
+
+// Inspect the renderer counters, without reading or retaining map geometry.
+export function checkFrame(s,limits={}) {
+  const issues=[]
+  for(const key of ['records','drawn','facades','rejected','triangles','pages','bytes','vegetation','failed']){
+    if(s[key]!=null && (!Number.isSafeInteger(s[key])||s[key]<0))issues.push('invalid:'+key)
+    if(limits[key]!=null && s[key]>limits[key])issues.push('limit:'+key)
+  }
+  if(s.drawn>s.records)issues.push('drawn>records')
+  if(s.failed>0)issues.push('missing-pages')
+  return issues
+}

@@ -21,3 +21,8 @@ test('overload requires sustained pressure and recovery is slower', () => {
   for (let i = 1; i < 410; i++) clock.accept(3000 + i * 1000 / 30)
   assert.equal(clock.level, 2)
 })
+import { checkFrame } from '../web/patrol.js'
+test('frame counters separate bad measurements from missed budgets',()=>{
+ assert.deepEqual(checkFrame({records:8,drawn:4,failed:0}),[])
+ assert.deepEqual(checkFrame({records:8,drawn:9,bytes:40,failed:1},{bytes:30}),['limit:bytes','drawn>records','missing-pages'])
+})
