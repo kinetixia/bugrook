@@ -138,3 +138,9 @@ The CLI entry point is declared in `src/main.d.mts`. With `play --json`, read th
 ## Local gameplay checks
 
 The optional web/patrol.js module exposes patrol and Monitor. The patrol walks grid paths between entrances and samples the supplied ground probe every half metre. It reports unreachable entrances separately from probe failures. Monitor records a bounded input history and flags invalid positions, falls below a known surface, stalls and sustained heap growth. These are heuristics. The integrated street example calls them without external telemetry.
+
+### Mobile frame pacing
+
+Import `FramePacer` from `web/patrol.js`. Create one `const frame = new FramePacer(30)` and pass the same object as the `frame` option to Ferret Sectors, Ruckus CrowdBudget and Kimpact. Call `frame.accept(now)` once per animation callback. When true, use the elapsed seconds since the previous accepted frame to simulate and draw. Reset the clock and the simulation timestamp when resuming.
+
+The clock reports `fps`, `p95` in milliseconds (capped at 250), and a workload `level` from 1 through 3. Level 2 is normal. Two slow windows reduce the workload and twelve comfortable windows allow more detail. These are frame intervals, not GPU timings.

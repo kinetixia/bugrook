@@ -74,3 +74,50 @@ export class Monitor {
     return { p95: a[Math.max(0, Math.ceil(a.length * 0.95) - 1)] ?? 0, issues: this.issues }
   }
 }
+
+// Feed one RAF timestamp per display callback. Consumers share this instance
+// and read level (1 = headroom, 2 = normal, 3 = sustained overload).
+export class FramePacer {
+  constructor(fps = 30) {
+    if (!Number.isFinite(fps) || fps < 1 || fps > 240) throw new RangeError('fps')
+    this.target = fps
+    this.period = 1000 / fps
+    this.level = 2
+    this.bins = new Uint16Array(251)
+    this.reset()
+  }
+  reset() {
+    this.bins.fill(0)
+    this.last = this.next = null
+    this.fps = this.p95 = this.samples = this.elapsed = this.slow = this.fast = 0
+    this.updated = false
+  }
+  accept(now) {
+    this.updated = false
+    if (!Number.isFinite(now)) return false
+    if (this.last !== null && (now < this.last || now - this.last > 2000)) this.reset()
+    if (this.next !== null && now + 0.8 < this.next) return false
+    this.next = this.next !== null && now - this.next < this.period * 0.75 ? this.next + this.period : now + this.period
+    const dt = this.last === null ? 0 : now - this.last
+    this.last = now
+    if (dt <= 0) return true
+    this.bins[Math.min(250, Math.round(dt))]++
+    this.elapsed += dt
+    this.samples++
+    if (this.elapsed < 900) return true
+    this.fps = Math.round(1000 * this.samples / this.elapsed)
+    let left = Math.ceil(0.95 * this.samples)
+    for (let i = 0; i < this.bins.length; i++) {
+      left -= this.bins[i]
+      if (left <= 0) { this.p95 = i; break }
+    }
+    this.slow = this.fps < this.target * 0.87 || this.p95 > this.period * 1.55 ? this.slow + 1 : 0
+    this.fast = this.fps >= this.target * 0.97 && this.p95 < this.period * 1.16 ? this.fast + 1 : 0
+    if (this.slow >= 2) { this.level = Math.min(3, this.level + 1); this.slow = 0 }
+    if (this.fast >= 12) { this.level = Math.max(1, this.level - 1); this.fast = 0 }
+    this.samples = this.elapsed = 0
+    this.bins.fill(0)
+    this.updated = true
+    return true
+  }
+}
