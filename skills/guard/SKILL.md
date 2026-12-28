@@ -59,3 +59,5 @@ Fix the server for a security hole, never the browser: every player can change t
 Working data lives in `.sentinel/`, which git ignores. It can hold what the game's server sent, so do not commit it or quote its files.
 
 Roblox is another job (use playermind for its security, rocore for its performance). Frame rate and draw calls are ferret's job; sentinel only reports frame-rate *bugs*, not how fast the game runs.
+
+For large maps, split patrols by stable region and pass include, spacing, mode, maxNodes and maxSamples as the fourth argument to patrol. Match the grid's modes and world units. A truncated report only covers the visited portion. Record the next place ID and retest that route with enough budget. Report missing routes and invalid segments independently.

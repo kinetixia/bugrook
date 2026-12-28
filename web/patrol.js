@@ -1,10 +1,24 @@
 // Traverse actual walkable cells between entrances, including intermediate samples.
-export function patrol(town, origin, probe = () => null) {
+export function patrol(
+  town,
+  origin,
+  probe = () => null,
+  { spacing = 0.5, maxNodes = 60000, mode = 'walk', include = () => true, maxSamples = Infinity } = {}
+) {
+  if (
+    !Number.isFinite(spacing) ||
+    spacing <= 0 ||
+    !Number.isSafeInteger(maxNodes) ||
+    maxNodes < 1 ||
+    !(maxSamples === Infinity || (Number.isSafeInteger(maxSamples) && maxSamples >= 0))
+  )
+    throw RangeError('Invalid patrol budget')
   const report = { visited: [], unreachable: [], issues: [], samples: 0 }
   let from = origin
   for (const p of town.places) {
-    if (p.squares) continue
-    const path = town.grid.path(from, p, 'walk', 60000)
+    if (p.squares || !include(p)) continue
+    if (report.samples >= maxSamples) return { ...report, truncated: true, next: p.id }
+    const path = town.grid.path(from, p, mode, maxNodes)
     if (!path?.length) {
       report.unreachable.push(p.id)
       continue
@@ -12,8 +26,14 @@ export function patrol(town, origin, probe = () => null) {
     let last = from,
       ok = true
     for (const point of path) {
-      const n = Math.max(1, Math.ceil(Math.hypot(point.x - last.x, point.z - last.z) * 2))
+      const n = Math.max(1, Math.ceil(Math.hypot(point.x - last.x, point.z - last.z) / spacing))
+      if (!Number.isSafeInteger(n)) {
+        report.issues.push({ id: p.id, issue: 'invalid segment', x: point.x, z: point.z })
+        ok = false
+        break
+      }
       for (let i = 1; i <= n; i++) {
+        if (report.samples >= maxSamples) return { ...report, truncated: true, next: p.id }
         const at = { x: last.x + ((point.x - last.x) * i) / n, z: last.z + ((point.z - last.z) * i) / n }
         const issue = probe(at, last)
         report.samples++
@@ -105,16 +125,25 @@ export class FramePacer {
     this.elapsed += dt
     this.samples++
     if (this.elapsed < 900) return true
-    this.fps = Math.round(1000 * this.samples / this.elapsed)
+    this.fps = Math.round((1000 * this.samples) / this.elapsed)
     let left = Math.ceil(0.95 * this.samples)
     for (let i = 0; i < this.bins.length; i++) {
       left -= this.bins[i]
-      if (left <= 0) { this.p95 = i; break }
+      if (left <= 0) {
+        this.p95 = i
+        break
+      }
     }
     this.slow = this.fps < this.target * 0.87 || this.p95 > this.period * 1.55 ? this.slow + 1 : 0
     this.fast = this.fps >= this.target * 0.97 && this.p95 < this.period * 1.16 ? this.fast + 1 : 0
-    if (this.slow >= 2) { this.level = Math.min(3, this.level + 1); this.slow = 0 }
-    if (this.fast >= 12) { this.level = Math.max(1, this.level - 1); this.fast = 0 }
+    if (this.slow >= 2) {
+      this.level = Math.min(3, this.level + 1)
+      this.slow = 0
+    }
+    if (this.fast >= 12) {
+      this.level = Math.max(1, this.level - 1)
+      this.fast = 0
+    }
     this.samples = this.elapsed = 0
     this.bins.fill(0)
     this.updated = true
@@ -123,13 +152,23 @@ export class FramePacer {
 }
 
 // Inspect the renderer counters, without reading or retaining map geometry.
-export function checkFrame(s,limits={}) {
-  const issues=[]
-  for(const key of ['records','drawn','facades','rejected','triangles','pages','bytes','vegetation','failed']){
-    if(s[key]!=null && (!Number.isSafeInteger(s[key])||s[key]<0))issues.push('invalid:'+key)
-    if(limits[key]!=null && s[key]>limits[key])issues.push('limit:'+key)
+export function checkFrame(s, limits = {}) {
+  const issues = []
+  for (const key of [
+    'records',
+    'drawn',
+    'facades',
+    'rejected',
+    'triangles',
+    'pages',
+    'bytes',
+    'vegetation',
+    'failed',
+  ]) {
+    if (s[key] != null && (!Number.isSafeInteger(s[key]) || s[key] < 0)) issues.push('invalid:' + key)
+    if (limits[key] != null && s[key] > limits[key]) issues.push('limit:' + key)
   }
-  if(s.drawn>s.records)issues.push('drawn>records')
-  if(s.failed>0)issues.push('missing-pages')
+  if (s.drawn > s.records) issues.push('drawn>records')
+  if (s.failed > 0) issues.push('missing-pages')
   return issues
 }

@@ -20,3 +20,25 @@ test('checks intermediate ground, unreachable entrances and fall replay', () => 
   assert.equal(m.report().p95, 100)
   assert.ok(m.issues[1].replay.length)
 })
+test('select routes, set scale and cap work without claiming the rest was checked', () => {
+  const origin = { x: 0, z: 0 }
+  const town = {
+    places: [{ id: 'skip' }, { id: 'a', x: 10, z: 0 }],
+    grid: {
+      path: (_, p, mode, n) => {
+        assert.equal(mode, 'drive')
+        assert.equal(n, 128)
+        return [p]
+      },
+    },
+  }
+  const settings = { mode: 'drive', maxNodes: 128, spacing: 2, include: (p) => p.id === 'a' }
+  const r = patrol(town, origin, undefined, { ...settings, maxSamples: 3 })
+  assert.equal(r.truncated, true)
+  assert.equal(r.samples, 3)
+  assert.equal(r.next, 'a')
+  assert.deepEqual(r.visited, [])
+  assert.equal(patrol(town, origin, undefined, settings).samples, 5)
+  town.places[1].x = Infinity
+  assert.equal(patrol(town, origin, undefined, settings).issues[0].issue, 'invalid segment')
+})
